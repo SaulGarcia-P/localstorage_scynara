@@ -46,7 +46,11 @@ pnpm build
 pnpm preview
 ```
 
-El proyecto puede desplegarse directamente en Vercel como una aplicación Vite.
+## Despliegue en Railway
+
+El repositorio incluye la configuración necesaria para Railway. Solo hay que crear un proyecto, conectarlo con este repositorio y desplegarlo.
+
+Railway usará Node.js 22 para construir la aplicación y Nginx para servirla. No es necesario agregar variables de entorno ni configurar manualmente el puerto.
 
 ## Almacenamiento
 

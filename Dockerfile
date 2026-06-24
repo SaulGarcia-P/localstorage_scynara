@@ -1,15 +1,21 @@
-FROM node:18
+FROM node:22-alpine AS build
 
 WORKDIR /app
 
-# Instalar pnpm
-RUN npm install -g pnpm
+RUN corepack enable
 
-COPY package*.json pnpm-lock.yaml* ./
-RUN pnpm install
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 
 COPY . .
+RUN pnpm build
 
-EXPOSE 5173
+FROM nginx:1.27-alpine
 
-CMD ["pnpm", "run", "dev", "--", "--host"]
+COPY --from=build /app/dist /usr/share/nginx/html
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+
+ENV PORT=8080
+EXPOSE 8080
+
+CMD ["nginx", "-g", "daemon off;"]
