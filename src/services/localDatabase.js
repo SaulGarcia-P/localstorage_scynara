@@ -1,3 +1,5 @@
+import { hashPassword, verifyPassword } from "./passwordSecurity";
+
 const DATABASE_KEY = "scynara_local_database_v1";
 const SESSION_KEY = "scynara_local_session_v1";
 
@@ -23,7 +25,7 @@ const seedDatabase = () => ({
       nombre: "Administrador General",
       correo: "admin@scynara.com",
       telefono: "5551234567",
-      password: "aAdmin1234!",
+      passwordHash: "$argon2id$v=19$m=19456,t=2,p=1$HpMDp0gCvkHQesHJwuSXzw$9xqquF2FgxXt4OB/orT5uh6i5mhbJV0XB/w7VdLHsU0",
       rol: "ADMINISTRADOR",
       estado: "ACTIVO",
       nivel_acceso: "TOTAL",
@@ -35,7 +37,7 @@ const seedDatabase = () => ({
       nombre: "Mariana López",
       correo: "mariana.lopez@scynara.com",
       telefono: "5552103487",
-      password: "Mariana1234!",
+      passwordHash: "$argon2id$v=19$m=19456,t=2,p=1$b0y5WFc0VNKfyCs7B5jmlg$EpAwLtCwpOhNVWUCs7JiilULAsLUwnGx+hDT9n8A1+g",
       rol: "EMPLEADO",
       estado: "ACTIVO",
       tipo_jornada: "Completa",
@@ -48,7 +50,7 @@ const seedDatabase = () => ({
       nombre: "Carlos Mendoza",
       correo: "carlos.mendoza@scynara.com",
       telefono: "5553748216",
-      password: "Carlos1234!",
+      passwordHash: "$argon2id$v=19$m=19456,t=2,p=1$wEYmPL8XJgwd+9bT9FzjsQ$x0inVrXimoA1J09Y5Q0VI4Ca32rfcKXiSeS1pCEcMYo",
       rol: "EMPLEADO",
       estado: "ACTIVO",
       tipo_jornada: "Medio",
@@ -61,7 +63,7 @@ const seedDatabase = () => ({
       nombre: "Usuario Invitado",
       correo: "invitado@scynara.com",
       telefono: "5559876543",
-      password: "Invitado1234!",
+      passwordHash: "$argon2id$v=19$m=19456,t=2,p=1$nbhh4D/+RAcNRIrtR4TTzw$SjwoRF068Qb0qRQUInLb382n/7SuCgG4dvV/KrRWBSw",
       rol: "INVITADO",
       estado: "ACTIVO",
       tipo_jornada: "Completa",
@@ -167,20 +169,171 @@ export const writeDatabase = (database) => {
 };
 
 export const resetDatabase = () => {
-  const database = seedDatabase();
+  const current = requireWrite();
+  if (current.rol !== "ADMINISTRADOR") {
+    throw localError("Se requiere una cuenta de administrador.", 403);
+  }
+
+  const database = readDatabase();
+  const seeded = seedDatabase();
+  const currentSales = database.sales.filter((sale) => sameStore(sale, current));
+  const currentSaleIds = new Set(currentSales.map((sale) => sale.id_venta));
+  const currentUserIds = new Set(
+    database.users
+      .filter((user) => sameStore(user, current))
+      .map((user) => user.id_usuario)
+  );
+  const useDemoData = current.id_tienda === 1;
+
+  database.suppliers = [
+    ...database.suppliers.filter((item) => !sameStore(item, current)),
+    ...(useDemoData ? seeded.suppliers : []),
+  ];
+  database.customers = [
+    ...database.customers.filter((item) => !sameStore(item, current)),
+    ...(useDemoData ? seeded.customers : []),
+  ];
+  database.products = [
+    ...database.products.filter((item) => !sameStore(item, current)),
+    ...(useDemoData ? seeded.products : []),
+  ];
+  database.sales = [
+    ...database.sales.filter((item) => !sameStore(item, current)),
+    ...(useDemoData ? seeded.sales : []),
+  ];
+  database.saleDetails = [
+    ...database.saleDetails.filter(
+      (detail) => !currentSaleIds.has(detail.id_venta)
+    ),
+    ...(useDemoData ? seeded.saleDetails : []),
+  ];
+  database.evaluations = [
+    ...database.evaluations.filter(
+      (evaluation) => !currentUserIds.has(evaluation.id_usuario)
+    ),
+    ...(useDemoData
+      ? seeded.evaluations.filter((evaluation) =>
+          currentUserIds.has(evaluation.id_usuario)
+        )
+      : []),
+  ];
+
   writeDatabase(database);
-  localStorage.removeItem(SESSION_KEY);
-  return clone(database);
+  return storeData(database, current);
 };
 
-export const exportDatabase = () => clone(readDatabase());
+const withoutCredentials = (user) => {
+  const safeUser = { ...user };
+  delete safeUser.password;
+  delete safeUser.passwordHash;
+  return safeUser;
+};
 
-export const importDatabase = (database) => {
-  if (!database || !Array.isArray(database.users) || !Array.isArray(database.products)) {
+const storeData = (database, current) => {
+  const users = database.users.filter((user) => sameStore(user, current));
+  const userIds = new Set(users.map((user) => user.id_usuario));
+  const sales = database.sales.filter((sale) => sameStore(sale, current));
+  const saleIds = new Set(sales.map((sale) => sale.id_venta));
+
+  return {
+    format: "scynara-store-backup",
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    store: clone(
+      database.stores.find((store) => store.id_tienda === current.id_tienda)
+    ),
+    users: users.map(withoutCredentials),
+    categories: clone(database.categories),
+    suppliers: clone(
+      database.suppliers.filter((supplier) => sameStore(supplier, current))
+    ),
+    customers: clone(
+      database.customers.filter((customer) => sameStore(customer, current))
+    ),
+    products: clone(
+      database.products.filter((product) => sameStore(product, current))
+    ),
+    sales: clone(sales),
+    saleDetails: clone(
+      database.saleDetails.filter((detail) => saleIds.has(detail.id_venta))
+    ),
+    evaluations: clone(
+      database.evaluations.filter((evaluation) =>
+        userIds.has(evaluation.id_usuario)
+      )
+    ),
+  };
+};
+
+export const exportDatabase = () => {
+  const current = requireSession();
+  return storeData(readDatabase(), current);
+};
+
+export const importDatabase = (backup) => {
+  const current = requireWrite();
+  if (current.rol !== "ADMINISTRADOR") {
+    throw localError("Se requiere una cuenta de administrador.", 403);
+  }
+  if (
+    backup?.format !== "scynara-store-backup" ||
+    !backup.store ||
+    !Array.isArray(backup.products)
+  ) {
     throw localError("El archivo no contiene una base de datos válida.");
   }
-  writeDatabase({ ...database, version: 1 });
-  return clone(database);
+  if (Number(backup.store.id_tienda) !== current.id_tienda) {
+    throw localError(
+      "Este respaldo pertenece a otra tienda y no puede importarse aquí.",
+      403
+    );
+  }
+
+  const database = readDatabase();
+  const currentSales = database.sales.filter((sale) => sameStore(sale, current));
+  const currentSaleIds = new Set(currentSales.map((sale) => sale.id_venta));
+  const currentUserIds = new Set(
+    database.users
+      .filter((user) => sameStore(user, current))
+      .map((user) => user.id_usuario)
+  );
+
+  database.stores = database.stores.map((store) =>
+    store.id_tienda === current.id_tienda
+      ? { ...store, ...backup.store, id_tienda: current.id_tienda }
+      : store
+  );
+  database.suppliers = [
+    ...database.suppliers.filter((item) => !sameStore(item, current)),
+    ...(backup.suppliers || []),
+  ];
+  database.customers = [
+    ...database.customers.filter((item) => !sameStore(item, current)),
+    ...(backup.customers || []),
+  ];
+  database.products = [
+    ...database.products.filter((item) => !sameStore(item, current)),
+    ...backup.products,
+  ];
+  database.sales = [
+    ...database.sales.filter((item) => !sameStore(item, current)),
+    ...(backup.sales || []),
+  ];
+  database.saleDetails = [
+    ...database.saleDetails.filter(
+      (detail) => !currentSaleIds.has(detail.id_venta)
+    ),
+    ...(backup.saleDetails || []),
+  ];
+  database.evaluations = [
+    ...database.evaluations.filter(
+      (evaluation) => !currentUserIds.has(evaluation.id_usuario)
+    ),
+    ...(backup.evaluations || []),
+  ];
+
+  writeDatabase(database);
+  return storeData(database, current);
 };
 
 export const getSession = () => {
@@ -209,21 +362,40 @@ const requireWrite = () => {
 
 const sameStore = (record, user) => record.id_tienda === user.id_tienda;
 
-export const loginLocal = ({ email, password }) => {
+export const migrateLegacyPasswords = async () => {
+  const database = readDatabase();
+  const legacyUsers = database.users.filter(
+    (user) => user.password && !user.passwordHash
+  );
+  if (!legacyUsers.length) return;
+
+  for (const user of legacyUsers) {
+    user.passwordHash = await hashPassword(user.password);
+    delete user.password;
+  }
+  writeDatabase(database);
+};
+
+export const loginLocal = async ({ email, password }) => {
+  await migrateLegacyPasswords();
   const database = readDatabase();
   const user = database.users.find(
     (item) =>
-      item.correo.toLowerCase() === String(email || "").trim().toLowerCase() &&
-      item.password === password
+      item.correo.toLowerCase() === String(email || "").trim().toLowerCase()
   );
-  if (!user || user.estado !== "ACTIVO") {
+  if (
+    !user ||
+    user.estado !== "ACTIVO" ||
+    !(await verifyPassword(password, user.passwordHash))
+  ) {
     throw localError("Credenciales inválidas o usuario inactivo.", 401);
   }
   setSession(user.id_usuario);
-  return { user: clone(user), token: `local-${user.id_usuario}` };
+  return { user: clone(withoutCredentials(user)), token: `local-${user.id_usuario}` };
 };
 
-export const registerLocal = (data) => {
+export const registerLocal = async (data) => {
+  await migrateLegacyPasswords();
   const database = readDatabase();
   const email = String(data.email || "").trim().toLowerCase();
   if (database.users.some((user) => user.correo.toLowerCase() === email)) {
@@ -244,7 +416,7 @@ export const registerLocal = (data) => {
     nombre: `${data.nombre} ${data.apellidos}`.trim(),
     correo: email,
     telefono: data.telefono,
-    password: data.password,
+    passwordHash: await hashPassword(data.password),
     rol: "ADMINISTRADOR",
     estado: "ACTIVO",
     nivel_acceso: "TOTAL",
@@ -254,7 +426,10 @@ export const registerLocal = (data) => {
   return { id: userId, id_tienda: storeId };
 };
 
-export const getProfileLocal = () => clone(requireSession());
+export const getProfileLocal = async () => {
+  await migrateLegacyPasswords();
+  return clone(withoutCredentials(requireSession()));
+};
 
 export const listUsersLocal = () => {
   const current = requireSession();
@@ -265,14 +440,13 @@ export const listUsersLocal = () => {
     readDatabase().users
       .filter((user) => sameStore(user, current))
       .map((user) => {
-        const safeUser = { ...user };
-        delete safeUser.password;
-        return safeUser;
+        return withoutCredentials(user);
       })
   );
 };
 
-export const createUserLocal = (data) => {
+export const createUserLocal = async (data) => {
+  await migrateLegacyPasswords();
   const current = requireWrite();
   if (current.rol !== "ADMINISTRADOR") {
     throw localError("Se requiere una cuenta de administrador.", 403);
@@ -291,7 +465,7 @@ export const createUserLocal = (data) => {
     nombre: `${data.nombre || ""} ${data.apellidos || ""}`.trim(),
     correo: email,
     telefono: data.telefono,
-    password: data.password,
+    passwordHash: await hashPassword(data.password),
     rol: data.rol || "EMPLEADO",
     estado: data.estado || "ACTIVO",
     tipo_jornada: data.tipo_jornada,
@@ -304,7 +478,8 @@ export const createUserLocal = (data) => {
   return { id_usuario: id };
 };
 
-export const updateUserLocal = (id, data) => {
+export const updateUserLocal = async (id, data) => {
+  await migrateLegacyPasswords();
   const current = requireWrite();
   const database = readDatabase();
   const index = database.users.findIndex(
@@ -319,17 +494,21 @@ export const updateUserLocal = (id, data) => {
     data.nombre && data.apellidos
       ? `${data.nombre} ${data.apellidos}`.trim()
       : data.nombre || user.nombre;
+  const passwordHash = data.password
+    ? await hashPassword(data.password)
+    : user.passwordHash;
   database.users[index] = {
     ...user,
     ...data,
     nombre: fullName,
     correo: data.correo || data.email || user.correo,
-    password: data.password || user.password,
+    passwordHash,
     id_usuario: user.id_usuario,
     id_tienda: user.id_tienda,
   };
+  delete database.users[index].password;
   writeDatabase(database);
-  return clone(database.users[index]);
+  return clone(withoutCredentials(database.users[index]));
 };
 
 export const deleteUserLocal = (id) => {

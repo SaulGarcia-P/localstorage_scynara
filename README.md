@@ -18,6 +18,8 @@ Versión completa de Scynara que funciona exclusivamente en el navegador. Conser
 - Evaluaciones y testimonios.
 - Temas claro, oscuro y automático.
 - Exportación, importación y restauración de la base local.
+- Contraseñas protegidas con Argon2id; nunca se guardan en texto plano.
+- Respaldos limitados a la tienda del usuario y sin credenciales.
 
 ## Usuarios de demostración
 

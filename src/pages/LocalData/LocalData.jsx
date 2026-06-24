@@ -32,19 +32,43 @@ const downloadBackup = () => {
 
 export default function LocalData() {
   const database = useLocalDatabase();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const fileInput = useRef(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState("");
 
+  const storeUsers = database.users.filter(
+    (item) => item.id_tienda === user?.id_tienda
+  );
+  const userIds = new Set(storeUsers.map((item) => item.id_usuario));
   const counts = [
-    ["Usuarios", database.users.length],
-    ["Clientes", database.customers.length],
-    ["Proveedores", database.suppliers.length],
-    ["Productos", database.products.length],
-    ["Ventas", database.sales.length],
-    ["Evaluaciones", database.evaluations.length],
+    ["Usuarios", storeUsers.length],
+    [
+      "Clientes",
+      database.customers.filter((item) => item.id_tienda === user?.id_tienda)
+        .length,
+    ],
+    [
+      "Proveedores",
+      database.suppliers.filter((item) => item.id_tienda === user?.id_tienda)
+        .length,
+    ],
+    [
+      "Productos",
+      database.products.filter((item) => item.id_tienda === user?.id_tienda)
+        .length,
+    ],
+    [
+      "Ventas",
+      database.sales.filter((item) => item.id_tienda === user?.id_tienda)
+        .length,
+    ],
+    [
+      "Evaluaciones",
+      database.evaluations.filter((item) => userIds.has(item.id_usuario))
+        .length,
+    ],
   ];
 
   const handleImport = async (event) => {
@@ -63,7 +87,7 @@ export default function LocalData() {
   const handleReset = () => {
     if (
       !window.confirm(
-        "Se reemplazarán todos los datos locales por la demostración inicial. ¿Continuar?"
+        "Se reemplazarán únicamente los datos de tu tienda. Las demás tiendas y sus usuarios no se modificarán. ¿Continuar?"
       )
     ) {
       return;
@@ -116,8 +140,8 @@ export default function LocalData() {
             <div>
               <h2>Respaldo y restauración</h2>
               <p>
-                Los datos nunca salen de este navegador, salvo cuando
-                descargas un respaldo.
+                El respaldo incluye únicamente los datos de tu tienda y
+                nunca incluye contraseñas ni hashes.
               </p>
             </div>
           </div>

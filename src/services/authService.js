@@ -11,7 +11,7 @@ import {
   updateUserLocal,
 } from "./localDatabase";
 
-const response = (data) => Promise.resolve({ data });
+const response = async (data) => ({ data: await data });
 
 export const loginRequest = (data) => response(loginLocal(data));
 export const registerRequest = (data) => response(registerLocal(data));
