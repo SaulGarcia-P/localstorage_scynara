@@ -1,0 +1,130 @@
+.local-data-main {
+  flex: 1;
+  min-width: 0;
+  padding: 30px 34px;
+  background: var(--color-background-tertiary);
+  overflow-y: auto;
+}
+
+.local-data-main > .sb-menu-btn {
+  margin-bottom: 18px;
+}
+
+.local-data-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px;
+  border: 1px solid var(--color-border-tertiary);
+  border-radius: 18px;
+  background: var(--color-background-primary);
+  color: var(--color-text-info);
+}
+
+.local-data-header span {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+}
+
+.local-data-header h1 {
+  margin: 4px 0;
+  color: var(--color-text-primary);
+  font-size: 24px;
+}
+
+.local-data-header p,
+.local-panel-title p {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.local-data-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 22px 0;
+}
+
+.local-count-card {
+  padding: 18px;
+  border: 1px solid var(--color-border-tertiary);
+  border-radius: 14px;
+  background: var(--color-background-primary);
+}
+
+.local-count-card strong {
+  display: block;
+  color: var(--color-text-primary);
+  font-size: 24px;
+}
+
+.local-count-card span {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+
+.local-data-panel {
+  margin-bottom: 16px;
+  padding: 22px;
+  border: 1px solid var(--color-border-tertiary);
+  border-radius: 16px;
+  background: var(--color-background-primary);
+}
+
+.local-panel-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--color-text-info);
+}
+
+.local-panel-title h2 {
+  margin-bottom: 3px;
+  color: var(--color-text-primary);
+  font-size: 16px;
+}
+
+.local-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.local-actions button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border-tertiary);
+  border-radius: 9px;
+  background: var(--color-background-secondary);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.local-actions button.danger {
+  border-color: rgba(248, 113, 113, 0.35);
+  color: var(--color-text-danger);
+}
+
+.local-data-panel code {
+  display: inline-block;
+  margin-top: 18px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--color-background-secondary);
+  color: var(--color-text-info);
+}
+
+@media (max-width: 700px) {
+  .local-data-main {
+    padding: 22px 18px;
+  }
+
+  .local-data-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
